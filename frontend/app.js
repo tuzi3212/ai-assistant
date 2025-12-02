@@ -55,11 +55,16 @@ async function sendMessage() {
   saveHistory();
 
   try {
-    const res = await fetch("http://127.0.0.1:8000/ask", {
+    const apiUrl = "http://127.0.0.1:8000/ask";  // 使用本地IP地址
+    const res = await fetch(apiUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ prompt: text })
     });
+
+    if (!res.ok) {
+      throw new Error(`服务器返回错误状态: ${res.status}`);
+    }
 
     const data = await res.json();
     lastAIMessage = data.reply || "AI 返回内容为空";
@@ -82,7 +87,7 @@ async function sendMessage() {
 
     saveHistory();
   } catch (err) {
-    loadingMsg.innerHTML = `<div class="bubble">调用失败：${err}</div>`;
+    loadingMsg.innerHTML = `<div class="bubble">调用失败：${err.message}</div>`;
     chatBox.scrollTop = chatBox.scrollHeight;
     saveHistory();
   }

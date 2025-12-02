@@ -1,62 +1,103 @@
 import os
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from openai import OpenAI
 from dotenv import load_dotenv
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+import requests
+import json
+import logging
+logging.basicConfig(level=logging.INFO)
 
-load_dotenv()
+# 【关键】确保app实例定义在模块最顶层，无任何缩进！
+app = FastAPI(title="豆包API接口", version="1.0")
 
-api_key = os.getenv("OPENAI_API_KEY")
-if not api_key:
-    raise Exception("未找到密钥，请在 .env 文件中设置 OPENAI_API_KEY")
-
-client = OpenAI(api_key=api_key)
-# 会话历史（短期记忆），预置系统提示强化记忆能力
-conversation_history = [
-    {"role": "system", "content": "你是一个对话助手，你必须严格记住用户告诉你的信息，包括名字、偏好、上下文。除非用户明确要求，否则不要遗忘任何信息。"}
+origins = [
+    "http://127.0.0.1:5500",  # Allow frontend from this URL
 ]
 
-app = FastAPI()
-
-# 允许跨域（关键）
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=origins,  # Allow the specified frontend address
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["*"],  # Allow all HTTP methods
+    allow_headers=["*"],  # Allow all request headers
 )
 
-class AskRequest(BaseModel):
-    prompt: str
+# 加载环境变量
+load_dotenv()  # 加载.env文件中的DOUBAO_API_KEY
 
-# 支持 POST + OPTIONS
-@app.api_route("/ask", methods=["POST", "OPTIONS"])
-async def ask_ai(req: AskRequest = None):
-    # 处理 OPTIONS 预检
-    if req is None:
-        return {"reply": "OK"}
+# 验证API密钥
+api_key = os.getenv("DOUBAO_API_KEY")
+if not api_key:
+    raise ValueError("请在.env文件中配置DOUBAO_API_KEY环境变量")
+
+# 火山方舟配置
+BASE_URL = "https://ark.cn-beijing.volces.com/api/v3/chat/completions"
+MODEL_NAME = "doubao-seed-1-6-251015"
+
+def send_message(prompt: str) -> dict:
+    """发送请求到豆包API并返回结果"""
+    # 构建请求体
+    payload = {
+        "model": MODEL_NAME,
+        "max_completion_tokens": 65535,
+        "messages": [{"role": "user", "content": prompt}],
+        "reasoning_effort": "medium"
+    }
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json"
+    }
 
     try:
-        # 确保系统提示始终存在在第一位
-        if not conversation_history or conversation_history[0].get("role") != "system":
-            conversation_history.insert(0, {"role": "system", "content": "你是一个对话助手，你必须严格记住用户告诉你的信息，包括名字、偏好、上下文。除非用户明确要求，否则不要遗忘任何信息。"})
-        # 将用户输入加入历史
-        conversation_history.append({"role": "user", "content": req.prompt})
-
-        # 调用 GPT，携带完整对话历史
-        response = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=conversation_history
+        # 发送POST请求（用json参数自动序列化，更安全）
+        response = requests.post(
+            url=BASE_URL,
+            headers=headers,
+            json=payload,  # 替代data=json.dumps(payload)
+            timeout=30  # 增加超时保护
         )
+        response.raise_for_status()  # 触发HTTP错误（如4xx/5xx）
+        data = response.json()
 
-        raw = response.choices[0].message.content
+        # 【修复核心】正确的返回结构检查
+        if not isinstance(data, dict):
+            return {"reply": f"返回数据格式错误：{data}"}
+        if "choices" not in data or len(data["choices"]) == 0:
+            return {"reply": f"无有效回复数据：{data}"}
+        
+        # 提取回复内容
+        first_choice = data["choices"][0]
+        if "message" not in first_choice or "content" not in first_choice["message"]:
+            return {"reply": f"回复内容缺失：{first_choice}"}
+        
+        return {"reply": first_choice["message"]["content"]}
 
-        # 将 AI 回复加入历史
-        conversation_history.append({"role": "assistant", "content": raw})
-
-        return {"reply": raw}
-
+    except requests.exceptions.Timeout:
+        return {"reply": "请求超时，请稍后重试"}
+    except requests.exceptions.RequestException as e:
+        logging.error(f"请求失败：{str(e)}")
+        return {"reply": f"请求失败：{str(e)}"}
     except Exception as e:
-        return {"reply": f"AI 调用失败: {str(e)}"}
+        logging.error(f"系统异常：{str(e)}")
+        return {"reply": f"系统异常：{str(e)}"}
+
+# API接口：接收POST请求
+@app.post("/ask", summary="豆包对话接口")
+async def ask_question(request: Request):
+    try:
+        body = await request.json()
+        prompt = body.get("prompt", "").strip()
+        if not prompt:
+            return {"reply": "请输入有效的提问内容"}
+        return send_message(prompt)
+    except json.JSONDecodeError:
+        return {"reply": "请求体必须是有效的JSON格式"}
+    except Exception as e:
+        return {"reply": f"接口异常：{str(e)}"}
+
+# 调试入口（仅手动运行文件时执行）
+if __name__ == "__main__":
+    # 测试发送消息
+    test_prompt = "你好，豆包！"
+    result = send_message(test_prompt)
+    print("豆包回复：", result["reply"])
