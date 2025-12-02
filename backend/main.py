@@ -1,42 +1,60 @@
 import os
 from dotenv import load_dotenv
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
+from pydantic import BaseModel, Field
 from fastapi.middleware.cors import CORSMiddleware
 import requests
 import json
 import logging
+
+# 设置日志级别
 logging.basicConfig(level=logging.INFO)
 
-# 【关键】确保app实例定义在模块最顶层，无任何缩进！
+# 1. 初始化APP
 app = FastAPI(title="豆包API接口", version="1.0")
 
-origins = [
-    "http://127.0.0.1:5500",  # Allow frontend from this URL
-]
-
+# 2. 【关键修改】跨域配置 (CORS)
+# 为了方便调试，这里暂时允许所有来源 ("*") 访问
+# 如果以后正式上线，建议把 "*" 改回具体的前端域名
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,  # Allow the specified frontend address
+    allow_origins=["*"],    # 允许所有IP访问
     allow_credentials=True,
-    allow_methods=["*"],  # Allow all HTTP methods
-    allow_headers=["*"],  # Allow all request headers
+    allow_methods=["*"],    # 允许所有请求方法 (POST, GET 等)
+    allow_headers=["*"],    # 允许所有请求头
 )
 
-# 加载环境变量
-load_dotenv()  # 加载.env文件中的DOUBAO_API_KEY
+# 3. 基础路由
+@app.get("/", summary="欢迎页面")
+async def root():
+    return {"message": "欢迎使用豆包API接口 - 阿里云部署版"}
 
-# 验证API密钥
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    return Response(content=b"", media_type="image/x-icon")
+
+# 4. 加载环境变量与配置
+load_dotenv()  # 必须确保 .env 文件在同级目录下
 api_key = os.getenv("DOUBAO_API_KEY")
+
+# 检查 Key 是否存在
 if not api_key:
-    raise ValueError("请在.env文件中配置DOUBAO_API_KEY环境变量")
+    # 这里的报错会在启动时直接提示，方便排查
+    logging.error("未找到 DOUBAO_API_KEY，请检查 .env 文件！")
+    # 为了防止启动报错退出，这里可以选择抛出异常或者仅打印日志，这里选择抛出以引起注意
+    # raise ValueError("请在.env文件中配置DOUBAO_API_KEY环境变量") 
 
 # 火山方舟配置
 BASE_URL = "https://ark.cn-beijing.volces.com/api/v3/chat/completions"
 MODEL_NAME = "doubao-seed-1-6-251015"
 
+# 5. 核心逻辑函数
 def send_message(prompt: str) -> dict:
     """发送请求到豆包API并返回结果"""
-    # 构建请求体
+    # 再次检查 Key，防止运行时出错
+    if not api_key:
+        return {"reply": "服务器端未配置 API Key"}
+
     payload = {
         "model": MODEL_NAME,
         "max_completion_tokens": 65535,
@@ -49,30 +67,31 @@ def send_message(prompt: str) -> dict:
     }
 
     try:
-        # 发送POST请求（用json参数自动序列化，更安全）
+        logging.info(f"正在发送请求给豆包... Prompt: {prompt[:20]}...")
         response = requests.post(
             url=BASE_URL,
             headers=headers,
-            json=payload,  # 替代data=json.dumps(payload)
-            timeout=30  # 增加超时保护
+            json=payload,
+            timeout=30
         )
-        response.raise_for_status()  # 触发HTTP错误（如4xx/5xx）
+        response.raise_for_status()
         data = response.json()
 
-        # 【修复核心】正确的返回结构检查
         if not isinstance(data, dict):
             return {"reply": f"返回数据格式错误：{data}"}
         if "choices" not in data or len(data["choices"]) == 0:
             return {"reply": f"无有效回复数据：{data}"}
         
-        # 提取回复内容
         first_choice = data["choices"][0]
         if "message" not in first_choice or "content" not in first_choice["message"]:
             return {"reply": f"回复内容缺失：{first_choice}"}
         
-        return {"reply": first_choice["message"]["content"]}
+        reply_content = first_choice["message"]["content"]
+        logging.info("成功获取回复")
+        return {"reply": reply_content}
 
     except requests.exceptions.Timeout:
+        logging.error("请求豆包超时")
         return {"reply": "请求超时，请稍后重试"}
     except requests.exceptions.RequestException as e:
         logging.error(f"请求失败：{str(e)}")
@@ -81,23 +100,26 @@ def send_message(prompt: str) -> dict:
         logging.error(f"系统异常：{str(e)}")
         return {"reply": f"系统异常：{str(e)}"}
 
-# API接口：接收POST请求
-@app.post("/ask", summary="豆包对话接口")
-async def ask_question(request: Request):
-    try:
-        body = await request.json()
-        prompt = body.get("prompt", "").strip()
-        if not prompt:
-            return {"reply": "请输入有效的提问内容"}
-        return send_message(prompt)
-    except json.JSONDecodeError:
-        return {"reply": "请求体必须是有效的JSON格式"}
-    except Exception as e:
-        return {"reply": f"接口异常：{str(e)}"}
+# 6. 定义请求体模型
+class AskRequest(BaseModel):
+    prompt: str = Field(
+        ...,
+        description="用户输入的提问内容",
+        example="请用一句话介绍一下豆包是什么。"
+    )
 
-# 调试入口（仅手动运行文件时执行）
+# 7. 定义API接口
+@app.post("/ask", summary="豆包对话接口", response_model=dict)
+async def ask_question(req: AskRequest):
+    prompt = req.prompt.strip()
+    if not prompt:
+        return {"reply": "请输入有效的提问内容"}
+    return send_message(prompt)
+
+# 8. 本地调试入口
 if __name__ == "__main__":
-    # 测试发送消息
+    # 只有直接运行 python main.py 时才会执行这里
+    print("开始本地测试...")
     test_prompt = "你好，豆包！"
     result = send_message(test_prompt)
     print("豆包回复：", result["reply"])

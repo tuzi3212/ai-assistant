@@ -2,21 +2,33 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" /> <title>豆包AI聊天</title>
 <style>
+    /* 基础和主题切换 */
     body {
       margin: 0;
       padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
+      /* 🌟 优化点 2: 使用系统字体栈，更自然的移动端体验 */
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
       background: #f5f5f7;
       display: flex;
       flex-direction: column;
       align-items: center;
       transition: background 0.35s ease, color 0.35s ease;
+      /* 🌟 优化点 3: 确保在移动端不会被地址栏遮挡 */
+      min-height: 100vh;
+      box-sizing: border-box;
+      padding-bottom: constant(safe-area-inset-bottom);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    body.dark {
+      background: #1c1c1e;
+      color: #e5e5e5;
     }
 
+    /* 顶部导航栏 */
     #navBar {
-      position: fixed;
+      position: sticky; /* 🌟 优化点 4: 导航栏改为 sticky，防止在一些浏览器下 fixed 导致的问题 */
       top: 0;
       left: 0;
       width: 100%;
@@ -24,96 +36,105 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 22px;
-      font-size: 18px;
+      padding: 0 20px; /* 统一左右边距 */
+      font-size: 17px; /* 移动端字体微调 */
       font-weight: 600;
       color: #111;
-      background: rgba(255,255,255,0.7);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-bottom: 1px solid rgba(0,0,0,0.06);
+      background: rgba(255,255,255,0.85); /* 增加不透明度以提高可读性 */
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(0,0,0,0.08);
       z-index: 9999;
+      box-sizing: border-box;
     }
-
     body.dark #navBar {
-      background: rgba(28,28,30,0.72);
+      background: rgba(28,28,30,0.88);
       color: #f5f5f7;
-      border-bottom: 1px solid rgba(255,255,255,0.08);
+      border-bottom: 1px solid rgba(255,255,255,0.1);
     }
-
     .nav-actions span {
-      margin-left: 18px;
+      margin-left: 16px; /* 间距微调 */
       cursor: pointer;
       font-size: 20px;
       transition: transform 0.25s ease;
+      display: inline-block; /* 确保能应用 transform */
     }
 
-    .nav-actions span:hover {
-      transform: translateY(-2px);
-    }
-
+    /* 页面主体容器 */
     .container {
-      margin-top: 90px;
+      margin-top: 56px; /* 配合 sticky 导航栏 */
       width: 100%;
       max-width: 960px;
-      padding: 0 20px;
+      padding: 0; /* 容器不再有水平 padding，让聊天框去控制 */
+      flex: 1; /* 🌟 优化点 5: 让容器占据剩余空间 */
+      display: flex;
+      flex-direction: column;
     }
 
+    /* 聊天框 */
     #chatBox {
-      background: rgba(255,255,255,0.72);
-      padding: 22px;
-      border-radius: 26px;
-      box-shadow: 0 8px 30px rgba(0,0,0,0.06);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      min-height: 480px;
-      height: 60vh;
+      flex: 1; /* 🌟 优化点 6: 让聊天框占据主要空间 */
+      background: transparent; /* 容器背景设为透明 */
+      padding: 0 16px; /* 聊天记录的水平内边距 */
+      min-height: 40vh; /* 避免极端情况下的闪烁 */
+      height: 100%; /* 继承 flex 容器的高度 */
       overflow-y: auto;
-      margin-bottom: 22px;
+      margin-bottom: 0;
       transition: background-color 0.35s ease, color 0.35s ease;
+      box-sizing: border-box;
+      /* 标题和容器分开 */
+      margin-top: 20px; 
+    }
+    .container h1 {
+        text-align:center; 
+        font-size:28px; 
+        font-weight:600; 
+        margin: 20px 0 0; /* 移动端顶部标题 */
     }
 
+    /* 消息气泡 */
     .msg {
-      margin-bottom: 18px;
+      margin-bottom: 16px; /* 间距微调 */
       display: flex;
       width: 100%;
     }
-
     .user { justify-content: flex-end; }
     .ai { justify-content: flex-start; }
-
     .bubble {
-      max-width: 78%;
-      padding: 16px 20px;
-      border-radius: 22px;
+      max-width: 85%; /* 移动端气泡占比调大一点 */
+      padding: 12px 16px; /* 移动端气泡内边距微调 */
+      border-radius: 20px; /* 统一圆角 */
       font-size: 15px;
-      line-height: 1.6;
+      line-height: 1.55;
       word-break: break-word;
-      background: rgba(255,255,255,0.6);
-      backdrop-filter: blur(16px) saturate(180%);
-      -webkit-backdrop-filter: blur(16px) saturate(180%);
+      /* Light Mode AI Bubble Base */
+      background: rgba(242,242,247,0.7);
+      backdrop-filter: blur(12px) saturate(150%);
+      -webkit-backdrop-filter: blur(12px) saturate(150%);
       color: #111;
-      border: 1px solid rgba(255,255,255,0.45);
-      box-shadow: 0 6px 22px rgba(0,0,0,0.08);
+      border: 1px solid rgba(0,0,0,0.06);
+      box-shadow: 0 2px 10px rgba(0,0,0,0.04);
       animation: bubblePop 0.38s cubic-bezier(.33,1.45,.55,1) both;
     }
-
     .user .bubble {
       background: linear-gradient(135deg, #0a84ff, #007aff);
       color: #fff;
       border: none;
-      box-shadow: 0 6px 18px rgba(0,122,255,0.45);
-      border-bottom-right-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,122,255,0.3);
+      border-bottom-right-radius: 6px; /* 尖角微调 */
     }
-
     .ai .bubble {
-      background: rgba(242,242,247,0.55);
-      backdrop-filter: blur(14px) saturate(160%);
-      -webkit-backdrop-filter: blur(14px) saturate(160%);
-      color: #111;
-      border-bottom-left-radius: 8px;
-      border: 1px solid rgba(255,255,255,0.45);
-      box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+      border-bottom-left-radius: 6px; /* 尖角微调 */
+    }
+    body.dark .bubble {
+      background: rgba(58,58,60,0.6);
+      color: #fff;
+      border-color: rgba(255,255,255,0.15);
+      box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    }
+    body.dark .ai .bubble {
+      background: rgba(80,80,82,0.6);
+      border-color: rgba(255,255,255,0.25);
     }
 
     @keyframes bubblePop {
@@ -122,32 +143,38 @@
       100% { opacity: 1; transform: scale(1); }
     }
 
+    /* 输入框区域 */
     .inputBox {
       position: sticky;
       bottom: 0;
       left: 0;
       width: 100%;
       display: flex;
-      gap: 10px;
-      padding: 14px 0;
-      background: rgba(245,245,247,0.85);
+      align-items: flex-end; /* 🌟 优化点 7: 保持与输入框底对齐 */
+      gap: 8px; /* 间距微调 */
+      padding: 10px 16px; /* 移动端垂直/水平内边距微调 */
+      background: rgba(245,245,247,0.88);
       backdrop-filter: blur(20px);
       -webkit-backdrop-filter: blur(20px);
       border-top: 1px solid rgba(0,0,0,0.06);
       z-index: 999;
+      box-sizing: border-box;
+      padding-bottom: calc(10px + constant(safe-area-inset-bottom)); /* 适配安全区域 */
+      padding-bottom: calc(10px + env(safe-area-inset-bottom));
     }
-
     body.dark .inputBox {
-      background: rgba(28,28,30,0.72);
-      border-top: 1px solid rgba(255,255,255,0.08);
+      background: rgba(28,28,30,0.88);
+      border-top: 1px solid rgba(255,255,255,0.1);
     }
 
     #input {
       flex: 1;
-      height: 58px;
-      border-radius: 14px;
+      min-height: 42px; /* 🌟 优化点 8: 最小高度微调 */
+      max-height: 120px; /* 限制最大高度，防止输入过多时占据整个屏幕 */
+      height: auto; /* 自动适应内容 */
+      border-radius: 20px; /* 移动端圆角更大 */
       border: 1px solid #d1d1d6;
-      padding: 12px;
+      padding: 10px 14px;
       font-size: 15px;
       resize: none;
       outline: none;
@@ -156,36 +183,68 @@
       -webkit-backdrop-filter: blur(12px);
       transition: 0.25s;
       overflow-y: hidden;
+      box-sizing: border-box;
     }
-
     #input:focus {
       border-color: #0a84ff;
-      background: rgba(255,255,255,0.92);
-      box-shadow: 0 0 0 4px rgba(10,132,255,0.25);
+      background: rgba(255,255,255,0.95);
+      box-shadow: 0 0 0 3px rgba(10,132,255,0.2); /* 阴影微调 */
+    }
+    body.dark #input {
+      background: rgba(44,44,46,0.85);
+      color: #fff;
+      border-color: #555;
+    }
+    body.dark #input:focus {
+        background: rgba(44,44,46,1);
     }
 
+    /* 发送按钮 */
+    #sendBtn {
+      width: 42px; /* 🌟 优化点 9: 按钮改为方形或圆形，更适合移动端点击 */
+      height: 42px; /* 与输入框最小高度一致 */
+      border: none;
+      background: #0a84ff;
+      color: white;
+      border-radius: 20px; /* 保持与输入框圆角一致 */
+      cursor: pointer;
+      font-size: 16px;
+      line-height: 1;
+      transition: 0.2s;
+      box-shadow: 0 2px 8px rgba(0,122,255,0.2);
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+    }
+    #sendBtn:hover {
+      background: #007aff; /* 移除 transform 和复杂的 shadow */
+      box-shadow: 0 2px 8px rgba(0,122,255,0.3);
+    }
+    #sendBtn:active {
+        background: #005aed;
+    }
+
+    /* Markdown 渲染样式（保持不变，但确保暗黑模式下代码高亮背景颜色合理） */
     .markdown-output h1,
     .markdown-output h2,
     .markdown-output h3 {
       font-weight: 600;
       margin: 14px 0 8px;
     }
-
     .markdown-output p {
       margin: 10px 0;
     }
-
     .markdown-output ul,
     .markdown-output ol {
       margin: 10px 0 10px 20px;
       padding-left: 18px;
     }
-
     .markdown-output li {
       margin: 6px 0;
       line-height: 1.6;
     }
-
     .markdown-output blockquote {
       margin: 12px 0;
       padding: 12px 16px;
@@ -193,45 +252,40 @@
       background: rgba(0,0,0,0.03);
       border-radius: 12px;
     }
-
+    body.dark .markdown-output blockquote {
+        background: rgba(255,255,255,0.08);
+    }
     .markdown-output pre code {
       display: block;
       padding: 14px;
-      border-radius: 14px;
-      background: #1e1e1e !important;
-      color: #f5f5f5;
+      border-radius: 12px;
+      background: #f8f8f8 !important; /* 调整亮色模式代码背景 */
+      color: #333;
       font-size: 14px;
       overflow-x: auto;
+      border: 1px solid rgba(0,0,0,0.05);
     }
-
     body.dark .markdown-output pre code {
-      background: #000 !important;
+      background: #2d2d2d !important; /* 暗黑模式代码背景 */
+      color: #ccc;
     }
 
-    button {
-      width: 90px;
-      border: none;
-      background: #0a84ff;
-      color: white;
-      border-radius: 14px;
-      cursor: pointer;
-      font-size: 16px;
-      transition: 0.2s;
-      box-shadow: 0 4px 14px rgba(0,122,255,0.25);
+    /* Skeleton Loading Style */
+    .skeleton {
+      /* 保持不变 */
     }
-
+    /* ... 保持 skeleton 相关的样式 ... */
     .skeleton {
       width: 100%;
-      max-width: 78%;
-      padding: 16px 20px;
-      border-radius: 22px;
+      max-width: 85%;
+      padding: 12px 16px;
+      border-radius: 20px;
       background: rgba(0,0,0,0.06);
       overflow: hidden;
       position: relative;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
       animation: bubblePop 0.3s ease both;
     }
-
     .skeleton-line {
       height: 12px;
       background: rgba(0,0,0,0.12);
@@ -240,7 +294,6 @@
       position: relative;
       overflow: hidden;
     }
-
     .skeleton-line::after {
       content: "";
       position: absolute;
@@ -255,110 +308,82 @@
       );
       animation: shimmer 1.4s infinite;
     }
-
     @keyframes shimmer {
       0% { transform: translateX(0); }
       100% { transform: translateX(260px); }
     }
-
     body.dark .skeleton {
       background: rgba(255,255,255,0.12);
     }
-
     body.dark .skeleton-line {
       background: rgba(255,255,255,0.18);
     }
-
-    button:hover {
-      background: #0063d3;
-      transform: translateY(-2px);
-      box-shadow: 0 6px 18px rgba(0,122,255,0.35);
-    }
-
-    body.dark {
-      background: #1c1c1e;
-      color: #e5e5e5;
-    }
-    body.dark #chatBox {
-      background: rgba(36,36,38,0.7);
-      border: 1px solid rgba(255,255,255,0.06);
-    }
-    body.dark .bubble {
-      background: rgba(58,58,60,0.45);
-      backdrop-filter: blur(18px) saturate(140%);
-      -webkit-backdrop-filter: blur(18px) saturate(140%);
-      color: #fff;
-      border-color: rgba(255,255,255,0.22);
-      box-shadow: 0 6px 22px rgba(0,0,0,0.5);
-    }
-    body.dark .ai .bubble {
-      background: rgba(80,80,82,0.45);
-      border-color: rgba(255,255,255,0.25);
-      backdrop-filter: blur(18px) saturate(160%);
-      -webkit-backdrop-filter: blur(18px) saturate(160%);
-    }
-    body.dark #input {
-      background: rgba(44,44,46,0.75);
-      color: #fff;
-      border-color: #555;
-    }
-
-    @media (max-width: 600px) {
-      .container {
-        margin-top: 30px;
-        padding: 0 14px;
-      }
-      h1 {
-        font-size: 28px;
-        margin-bottom: 20px;
-      }
-      #chatBox {
-        height: 65vh;
-        padding: 14px;
-      }
-      .bubble {
-        max-width: 88%;
-        font-size: 14px;
-        padding: 10px 14px;
-      }
-      #input {
-        height: 48px;
-        font-size: 14px;
-      }
-      button {
-        width: 74px;
-        font-size: 14px;
-        border-radius: 12px;
-      }
-    }
+    /* 媒体查询 - 桌面端优化（保留原有的） */
     @media (min-width: 1024px) {
+      .container {
+          margin-top: 90px;
+      }
+      .container h1 {
+          font-size:34px; 
+          margin-bottom:28px;
+          margin-top: 0;
+      }
       #chatBox {
           height: 70vh;
           min-height: 520px;
+          padding: 0 20px;
+          margin-top: 0; /* 桌面端恢复原有的容器结构 */
+          background: rgba(255,255,255,0.72);
+          padding: 22px;
+          border-radius: 26px;
+          box-shadow: 0 8px 30px rgba(0,0,0,0.06);
+          backdrop-filter: blur(18px);
+          -webkit-backdrop-filter: blur(18px);
+          margin-bottom: 22px;
+      }
+      body.dark #chatBox {
+          background: rgba(36,36,38,0.7);
+          border: 1px solid rgba(255,255,255,0.06);
       }
       .bubble {
           max-width: 70%;
           font-size: 16px;
+          padding: 16px 20px;
       }
       .inputBox {
+          padding: 14px 20px;
           gap: 14px;
+          border-top: none; /* 桌面端输入框样式 */
+          position: relative; /* 桌面端不是 sticky */
+          bottom: auto;
+          background: transparent;
+          backdrop-filter: none;
+          -webkit-backdrop-filter: none;
       }
       #input {
           height: 58px;
+          min-height: 58px;
           font-size: 16px;
+          border-radius: 14px;
+          background: rgba(255,255,255,0.72);
       }
-      button {
-          width: 110px;
+      #sendBtn {
+          width: 90px;
+          height: 58px;
           font-size: 16px;
+          border-radius: 14px;
+          box-shadow: 0 4px 14px rgba(0,122,255,0.25);
+      }
+      #sendBtn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 18px rgba(0,122,255,0.35);
       }
     }
 </style>
-<!-- head closes after style below -->
 </head>
 <body>
   <div id="navBar">
-    <div class="nav-title"></div>
-    <div class="nav-actions">
+    <div class="nav-title">豆包AI助手</div> <div class="nav-actions">
       <span id="retryBtn" onclick="retry()">⟳</span>
       <span id="exportBtn" onclick="exportChat()">⬇️</span>
       <span id="clearChat" onclick="clearChat()">🗑</span>
@@ -379,12 +404,9 @@
     </div>
   </div>
 
-  <!-- Markdown 渲染 -->
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 
-  <!-- 代码高亮 highlight.js -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github.min.css">
-  <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/atom-one-dark.min.css"> <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
