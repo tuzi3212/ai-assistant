@@ -1,0 +1,9 @@
+name = "xm1-worker"
+main = "worker/index.js"
+compatibility_date = "2024-07-01"
+
+[vars]
+# ALLOWED_ORIGINS 可以在这里给默认值，也可以通过 Dashboard 配置
+ALLOWED_ORIGINS = "*"
+
+# DOUBAO_API_KEY 建议用 secret 配置（wrangler secret put DOUBAO_API_KEY）

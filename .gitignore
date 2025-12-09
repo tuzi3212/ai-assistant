@@ -1,7 +1,16 @@
+# 环境和敏感信息
 .env
-backend/.env
-*.env
+.dev.vars
+
+# Wrangler 本地生成文件
+.wrangler/
+
+# Python 缓存
 __pycache__/
+*.py[cod]
+
+# Node/包缓存
+node_modules/
+
+# macOS
 .DS_Store
-*.pyc
-__pycache__/

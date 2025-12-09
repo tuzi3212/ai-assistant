@@ -3,6 +3,7 @@ let lastAIMessage = "";
 const chatBox = document.getElementById("chatBox");
 const inputBox = document.getElementById("input");
 const sendBtn = document.getElementById("sendBtn");
+const API_BASE = (window.API_BASE_URL || window.location.origin).replace(/\/$/, "");
 
 // --- 实用工具函数 ---
 
@@ -87,7 +88,7 @@ async function sendMessage() {
   const loadingMsg = createSkeletonMessage();
 
   try {
-    const apiUrl = "http://127.0.0.1:8000/ask";
+    const apiUrl = `${API_BASE}/ask`;
     const res = await fetch(apiUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
