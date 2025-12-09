@@ -21,4 +21,4 @@
 3. 配置密钥：`wrangler secret put DOUBAO_API_KEY`；可选设置 `ALLOWED_ORIGINS`（默认 `*`）。
 4. 本地预览：`wrangler dev`。
 5. 发布：`wrangler publish`，会在 Worker 域名下提供 `/ask` 路由。
-6. 前端：部署到 Pages，默认同域调用 `/ask`；如放不同域可在 `index.html` 注入 `window.API_BASE_URL` 指向 Worker 域名。（本地调试已默认写了 `http://127.0.0.1:8787`，上线前记得改成正式域名或删掉。）
+6. 前端：部署到 Pages，默认同域调用 `/ask`；本地自动指向 `http://127.0.0.1:8787`，线上默认同域。如果 Worker 独立域名，请在 `index.html` 覆盖 `window.API_BASE_URL` 为正式 Worker 域名。
