@@ -408,10 +408,12 @@
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/atom-one-dark.min.css"> <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js"></script>
   <script>
-    // 默认：本地走 127.0.0.1:8787，线上同域（如需独立 Worker 域名，请在这里覆盖 window.API_BASE_URL）
+    // 默认：本地走 127.0.0.1:8787；线上使用独立 Worker 域名
     if (!window.API_BASE_URL) {
       const isLocal = location.hostname === "localhost" || location.hostname === "127.0.0.1";
-      window.API_BASE_URL = isLocal ? "http://127.0.0.1:8787" : window.location.origin;
+      window.API_BASE_URL = isLocal
+        ? "http://127.0.0.1:8787"
+        : "https://xm1.2863281922.workers.dev";
     }
   </script>
   <script src="app.js"></script>
