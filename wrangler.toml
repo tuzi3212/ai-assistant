@@ -1,4 +1,4 @@
-name = "xm1-worker"
+name = "xm1"
 main = "worker/index.js"
 compatibility_date = "2024-07-01"
 
